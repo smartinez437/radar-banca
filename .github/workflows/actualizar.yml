@@ -32,7 +32,7 @@ jobs:
         run: python -m pytest -q
       - name: Guardar si algo cambió
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "sgrim"
+          git config user.email "smartinez437@users.noreply.github.com"
           git add demo resultados README.md datos/LEEME.md
           git diff --cached --quiet || { git commit -m "Tablero regenerado"; git push; }
