@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar de la banca ecuatoriana</title>
+<meta name="description" content="Cartera, morosidad, depósitos, rentabilidad y solvencia de los 23 bancos privados de Ecuador, mes a mes, con datos públicos de la Superintendencia de Bancos y SQL.">
+<link rel="canonical" href="https://www.stivenmartinez.com/proyectos/radar-banca">
+<meta property="og:title" content="Radar de la banca ecuatoriana">
+<meta property="og:description" content="Compara la cartera, la morosidad, los depósitos y la rentabilidad de los bancos privados de Ecuador, mes a mes.">
+<meta property="og:image" content="https://www.stivenmartinez.com/compartir.png">
+<style>
+@font-face{font-family:Geist;src:url(data:font/woff2;base64,/*GEIST*/) format("woff2");font-weight:100 900}
+@font-face{font-family:Mono;src:url(data:font/woff2;base64,/*MONO*/) format("woff2");font-weight:100 800}
+:root{--bg:#101114;--bar:#181a1f;--line:#2b2e35;--l2:#3d414b;--tx:#f2f3f5;--t2:#c7cad1;--t3:#a2a7b1;--ac:#ff8a5c;--gris:#6b7280;--c0:#e06a3b;--c1:#5f8fdc;--c2:#2fa37c}
+*{box-sizing:border-box;min-width:0}
+body{color-scheme:dark;margin:0;background:var(--bg);color:var(--tx);font:16.5px/1.55 Geist,Arial,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:auto;padding:0 clamp(16px,4vw,40px)}
+h1{font-size:clamp(31px,4.6vw,50px);line-height:1.06;letter-spacing:-.025em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:clamp(25px,3.2vw,36px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;max-width:28ch;text-wrap:balance}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 14px;max-width:68ch;color:var(--t2)}a{color:#ffb899}
+header{padding:clamp(28px,5vw,52px) 0 22px}
+section{padding:clamp(44px,6vw,76px) 0;border-top:1px solid var(--line)}.alza{background:var(--bar)}
+.n{font-family:Mono,monospace;font-variant-numeric:tabular-nums}
+.nota{font-size:14px;color:var(--t3);margin:8px 0 0}
+.cifras{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px;margin:22px 0 28px}
+.cifras strong{display:block;font-size:clamp(25px,2.5vw,31px);line-height:1.15;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.cifras span{display:block;font-size:14.5px;color:var(--t2)}.cifras small{font-size:13.5px;color:var(--t3)}
+.filtros{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end;margin-bottom:16px}
+.filtros>div,.filtros>label{font-size:14px;color:var(--t3)}
+.fila{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+button{font:inherit;color:var(--t2);background:transparent;border:1px solid var(--l2);border-radius:7px;min-height:44px;padding:8px 14px;cursor:pointer;font-size:15px}
+button:hover{color:var(--tx);border-color:var(--t3)}.fila button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#1a0d07;font-weight:640}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+select{display:block;height:44px;margin-top:4px;font:inherit;font-size:16px;color:var(--tx);background:var(--bar);border:1px solid var(--l2);border-radius:7px;padding:0 10px;max-width:100%}
+select:disabled{color:var(--gris)}
+.mes{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 24px;align-items:start;margin-bottom:18px}
+.mes .fila{margin:0;align-items:center;flex-wrap:nowrap}.mes output{font-size:20px;font-weight:640;min-width:8.6em;text-align:center}
+.mes .fila button{min-width:44px;padding:8px}.mes .fila button:disabled{opacity:.35;cursor:default}.mes .fila button svg{width:16px;margin:auto}
+.anos{position:relative;height:20px;margin:-6px 8px 0}.anos button{position:absolute;transform:translateX(-50%);border:0;min-height:24px;padding:2px 4px;font-size:13px;color:var(--t3)}.anos button::before{content:"";position:absolute;left:50%;top:-5px;height:6px;border-left:1px solid var(--l2)}.anos button[aria-current]{color:var(--tx);font-weight:640}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ac)}
+.panel{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);background:var(--bar);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.panel>div{padding:clamp(16px,2.2vw,26px)}.panel>div+div{border-left:1px solid var(--line);background:#14161a}
+.lista{margin:8px -8px 0}
+.lista button,.cab{display:grid;grid-template-columns:minmax(0,8.6em) minmax(0,1fr) 5.4em 5.2em;gap:10px;align-items:center;width:100%;padding:0 8px;text-align:left;font-size:14.5px}
+.lista button{border:0;min-height:32px;border-radius:5px;color:var(--t2)}.lista button:hover{background:var(--line)}
+.lista button[aria-pressed=true]{color:var(--tx);font-weight:640}
+.cab{font-size:13px;color:var(--t3);margin-top:12px}.cab span:nth-child(n+3),.lista .n{text-align:right;font-size:13.5px}
+.lista .n+.n{color:var(--t3);font-weight:400}
+.r{height:10px}.r i{display:block;height:100%;min-width:1px;background:var(--gris);border-radius:0 4px 4px 0}
+.sist{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+svg{display:block;width:100%}
+.clave{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14.5px;color:var(--t2);margin:8px 0 6px;min-height:24px}.clave i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}
+.tramo{margin:0}.tramo button{min-height:36px;padding:4px 11px;font-size:14px}.clave b{font-weight:640;color:var(--tx);font-variant-numeric:tabular-nums}.clave .banda{height:11px;background:#363b46}@media(max-width:900px){.tramo button{min-height:44px}}
+.clave .pt{width:11px;height:11px;border-radius:3px}
+.fichas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:36px}
+.fichas>div{background:#14161a;padding:16px}.fichas span,.fichas small{display:block;font-size:14px;color:var(--t2)}.fichas small{font-size:13px;color:var(--t3);min-height:40px;line-height:1.5}
+.fichas strong{display:block;font-size:25px;line-height:1.25;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.fichas svg{height:34px;margin-top:10px}
+.cabeza{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between;margin-bottom:18px}.cabeza .filtros{margin:0}
+.nombre{font-size:clamp(23px,2.8vw,30px);letter-spacing:-.02em;line-height:1.15;margin:0}
+.mezcla{display:flex;gap:2px;height:22px;margin:10px 0 8px}.mezcla i{border-radius:3px;min-width:2px}
+.peso{display:flex;align-items:center;gap:8px;justify-content:flex-end}.peso i{height:8px;background:var(--gris);border-radius:0 3px 3px 0;min-width:1px}.peso>span:first-child{flex:1;display:flex}
+.enlace{min-height:0;border:0;padding:4px 0;color:#ffb899;text-decoration:underline;text-underline-offset:3px;text-align:left}
+dialog{background:var(--bar);color:var(--tx);border:1px solid var(--l2);border-radius:12px;padding:18px;width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}dialog::backdrop{background:#000b}
+dialog img{display:block;width:100%;border-radius:8px}dialog p{font-size:14px;margin:12px 0}
+.boton{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:7px;background:var(--ac);color:#1a0d07;font-weight:640;text-decoration:none;font-size:15px}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:start}
+.acab,.al{display:grid;grid-template-columns:84px 164px minmax(0,1fr) minmax(0,300px);gap:4px 18px;align-items:center;width:100%;text-align:left}
+.acab{font-size:14px;color:var(--t3);padding:0 8px 8px;border-bottom:1px solid var(--line)}
+.al{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 8px;color:var(--t2)}.al:hover{background:var(--line)}.al:hover text{stroke:var(--line)}.al b{color:var(--tx);font-weight:640}.al small{display:block;font-size:13.5px;color:var(--t3)}.al svg{height:34px}
+table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;color:var(--t3);font-size:14px;text-align:right;vertical-align:bottom}th,td{padding:9px 6px;border-bottom:1px solid var(--line)}td{text-align:right}th:first-child,td:first-child{text-align:left;padding-left:0}
+tfoot td{font-weight:640;border:0}
+ul{margin:0;padding:0;list-style:none}li{padding:12px 0;border-bottom:1px solid var(--line);color:var(--t2);max-width:75ch}li b{color:var(--tx)}
+pre{margin:14px 0 0;padding:18px;max-height:460px;overflow:auto;background:#0b0c0e;border:1px solid var(--line);border-radius:10px;font:13.5px/1.6 Mono,monospace;color:var(--t2);tab-size:4}
+pre b{color:#ffb899;font-weight:500}pre i{color:#8b919c;font-style:normal}
+#globo{position:fixed;left:0;top:0;pointer-events:none;background:#23262d;border:1px solid var(--l2);border-radius:6px;padding:8px 11px;font-size:14px;opacity:0;max-width:260px;z-index:2}
+#globo div{display:flex;justify-content:space-between;gap:16px}#globo i{display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle}
+footer{padding:28px 0 48px;border-top:1px solid var(--line);font-size:14.5px;color:var(--t3)}footer p{color:var(--t3)}
+@media(max-width:900px){.mes{grid-template-columns:minmax(0,1fr)}.mes .fila{justify-content:space-between}.panel,.dos{grid-template-columns:minmax(0,1fr)}.panel>div+div{border:0;border-top:1px solid var(--line)}.cifras{grid-template-columns:repeat(3,minmax(0,1fr))}.fichas{grid-template-columns:repeat(3,minmax(0,1fr))}.panel>div+div{order:-1}}
+@media(max-width:480px){.acab{display:none}.al{grid-template-columns:minmax(0,1fr) auto;padding:14px 0}.al>:nth-child(1){order:2;font-size:13.5px;color:var(--t3)}.al>:nth-child(2){order:1}.al>:nth-child(3),.al>:nth-child(4){order:3;grid-column:1/-1}.cifras,.fichas{grid-template-columns:1fr 1fr}.fichas>div{padding:13px}.fichas>div:last-child:nth-child(odd){grid-column:1/-1}.op{display:none}.lista button,.cab{grid-template-columns:minmax(0,7.4em) minmax(0,1fr) 4.6em 4.4em;gap:7px;font-size:13.5px}.lista button{min-height:40px}table{font-size:13.5px}th{font-size:13px}th,td{padding:8px 3px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="w">
+<header>
+  <h1>Radar de la banca ecuatoriana</h1>
+  <p id="titular"></p>
+  <div class="cifras" id="cifras"></div>
+</header>
+
+<div class="filtros" id="indicadores" style="gap:14px 30px"></div>
+<div class="filtros">
+  <label>Segmento de crédito<select id="segmento"><option value="total">Todos</option><option value="productivo">Productivo</option><option value="consumo">Consumo</option><option value="vivienda">Vivienda</option><option value="microcredito">Microcrédito</option><option value="educativo">Educativo</option></select></label>
+  <label>Tamaño del banco<select id="grupo"><option value="">Todos</option><option value="Grande">Grandes</option><option value="Mediano">Medianos</option><option value="Pequeño">Pequeños</option></select></label>
+  <label>Ordenar por<select id="orden"><option value="cartera">Tamaño de cartera</option><option value="valor">Valor del indicador</option><option value="nombre">Nombre</option></select></label>
+</div>
+<div class="mes">
+  <div class="fila">
+    <button type="button" id="m-play" aria-label="Reproducir mes a mes"></button>
+    <button type="button" id="m-menos" aria-label="Mes anterior"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    <output id="v-mes" for="mes"></output>
+    <button type="button" id="m-mas" aria-label="Mes siguiente"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  </div>
+  <div><input type="range" id="mes" min="0" step="1" aria-label="Mes"><div class="anos" id="anos"></div></div>
+</div>
+
+<div class="panel">
+  <div>
+    <h3 id="t-lista"></h3>
+    <p class="nota" style="margin:0">Cambio frente a 12 meses antes. Elige hasta tres bancos para compararlos.</p>
+    <div class="cab"><span>Banco</span><span></span><span id="u-valor"></span><span id="u-cambio"></span></div>
+    <div class="lista" id="lista"></div>
+  </div>
+  <div>
+    <div class="cabeza" style="margin:0;align-items:start"><h3 id="t-serie"></h3><div class="fila tramo" id="rango" role="group" aria-label="Periodo del gráfico"></div></div>
+    <div class="clave" id="clave"></div>
+    <svg id="serie" role="img"></svg>
+    <p class="nota" id="n-serie"></p>
+  </div>
+</div>
+</div>
+<div style="height:clamp(44px,6vw,76px)"></div>
+
+<section class="alza" id="ficha"><div class="w">
+  <h2>Ficha por banco</h2>
+  <div class="cabeza"><div class="filtros"><label>Entidad<select id="entidad"></select></label></div><button type="button" id="b-imagen">Imagen para compartir</button></div>
+  <h3 class="nombre" id="f-nombre"></h3><p id="f-nota" class="nota" style="margin:4px 0 16px"></p>
+  <div class="fichas" id="f-cifras"></div>
+  <div class="dos">
+    <div><h3>Cartera por segmento</h3><table id="f-segmentos"></table></div>
+    <div><h3>Depósitos por tipo</h3><div id="f-depositos"></div><h3 style="margin-top:28px">Alertas en 12 meses</h3><div id="f-alertas"></div></div>
+  </div>
+</div></section>
+
+<section><div class="w">
+  <h2>Qué movió la morosidad en 12 meses</h2>
+  <p>La morosidad total puede cambiar por dos razones: que un segmento se pague mejor o peor, o que la cartera se mueva hacia segmentos con más o menos mora. Aquí se separan las dos.</p>
+  <div class="filtros"><label>Entidad<select id="entidad2"></select></label></div>
+  <div class="dos">
+    <div><div class="clave"><span><i class="pt" style="background:var(--c0)"></i>Cambió la mora del segmento</span><span><i class="pt" style="background:var(--c1)"></i>Cambió su peso en la cartera</span></div><svg id="causas" role="img" height="330"></svg></div>
+    <div><p id="t-causas" aria-live="polite" style="font-size:18px;color:var(--tx)"></p><table id="tabla"></table><p class="nota">En puntos porcentuales. Las sumas pueden variar en 0,01 por el redondeo.</p></div>
+  </div>
+</div></section>
+
+<section class="alza"><div class="w">
+  <h2>Cuando un banco se sale de su propio patrón</h2>
+  <p>Cada mes se compara el cambio de cartera, depósitos, morosidad y liquidez de un banco con sus 36 meses anteriores. Si sale del rango esperado para ese banco, aparece aquí.</p>
+  <div class="filtros"><div>Indicador<div class="fila" id="a-filtro"></div></div><label>Ordenar por<select id="a-orden"><option value="fecha">Más recientes</option><option value="lejos">Más inusuales</option></select></label></div>
+  <svg id="a-meses" role="img" height="150" style="cursor:pointer"></svg>
+  <h3 id="a-nota" style="margin:26px 0 8px"></h3>
+  <div class="acab" id="a-cab"><span>Mes</span><span>Banco</span><span>Qué pasó</span><span>Distancia de lo esperado</span></div>
+  <div id="a-tabla"></div>
+  <button type="button" id="a-mas" style="margin-top:14px"></button>
+  <p class="nota" style="margin-top:14px">La zona gris es lo esperado y 1× es su límite: 2× quiere decir que el cambio fue el doble de ese límite. Toca una alerta para verla en el gráfico. Una alerta no es un problema. Puede ser una compra de cartera, un depósito grande, un castigo contable o un cambio de norma: dice dónde mirar, no qué pasó.</p>
+</div></section>
+
+<section><div class="w">
+  <h2>Las consultas que hay detrás</h2>
+  <p>El tablero calcula sus indicadores con SQL desde las cuentas del balance y de resultados. Solo la solvencia se toma ya publicada, porque depende de datos que el balance no trae. Este es el código del proyecto, escrito para DuckDB.</p>
+  <div class="fila" id="pestanas"></div>
+  <pre id="sql" tabindex="0"></pre>
+</div></section>
+
+<section class="alza"><div class="w dos">
+  <div>
+    <h2>Comprobado contra la fuente</h2>
+    <p>Después de calcular, otra consulta compara cada resultado con lo que publica la Superintendencia. Si algo no cuadra, el tablero no se genera.</p>
+    <table id="validacion"></table>
+  </div>
+  <div>
+    <h2>Cómo leerlo</h2>
+    <ul>
+      <li><b>Morosidad:</b> parte de la cartera que ya no devenga intereses o está vencida.</li>
+      <li><b>Mora temprana:</b> cuotas con 90 días de atraso o menos, frente a la cartera. Son solo las cuotas vencidas, no el crédito completo, y desde 2023 no ha servido para anticipar la morosidad.</li>
+      <li><b>Liquidez:</b> fondos disponibles frente a los depósitos a la vista y a plazo de hasta 90 días. No incluye las inversiones, así que no mide toda la liquidez de un banco.</li>
+      <li><b>Cobertura:</b> provisiones frente a la cartera morosa. No se muestra si la morosidad es menor que 0,1 %.</li>
+      <li><b>ROE y ROA:</b> ganancia del año, llevada a 12 meses, frente al patrimonio y al activo promedio. En los primeros meses del año se mueven más.</li>
+      <li><b>Gastos:</b> parte del margen financiero neto que se va en operar el banco. Sobre 100 %, el margen no alcanza. No se muestra si el margen es negativo o el gasto lo supera más de tres veces.</li>
+      <li><b>Solvencia:</b> patrimonio técnico frente a los activos ponderados por riesgo; el mínimo es 9 %. Es el único dato que se toma ya calculado, y se publica un mes después.</li>
+      <li><b>En 2020 y en 2023 cambió la regla.</b> Desde marzo de 2020 un crédito pasaba a vencido a los 60 días. Desde enero de 2023 pasa a los 31, salvo vivienda. Parte del salto de ese mes se debe a la norma, no a más impagos.</li>
+      <li><b>Desde noviembre de 2026</b> se pueden diferir hasta 90 días de cuotas por El Niño, y esas cuotas no cuentan como vencidas.</li>
+      <li><b>Un número alto o bajo no califica a un banco.</b> Cada uno atiende segmentos distintos, y en los más pequeños un solo crédito puede mover el indicador.</li>
+    </ul>
+  </div>
+</div></section>
+
+<footer><div class="w">
+  <p>Fuente: Superintendencia de Bancos del Ecuador, <a href="https://www.superbancos.gob.ec/estadisticas/portalestudios/bancos-2/">boletines de series de bancos privados</a> y boletín financiero mensual, a noviembre de 2026. Incluye los 23 bancos que operan hoy; el sistema incluye además a los que cerraron. Montos en dólares.</p>
+  <p>Proyecto personal de Stiven Martínez, hecho solo con datos públicos.</p>
+</div></footer>
+<div id="globo"></div>
+<dialog id="d-imagen" aria-label="Imagen para compartir"><img id="i-imagen" alt=""><p id="p-imagen">Descárgala, o mantén presionada la imagen en el celular para guardarla.</p><div class="fila"><a class="boton" id="a-imagen">Descargar</a><button type="button" id="c-imagen">Cerrar</button></div></dialog>
+
+<script>
+{
+const D = /*DATOS*/;
+const SQL = /*SQL*/;
+/*CALCULO*/
+const $ = (id) => document.getElementById(id);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (v, d = 0) => { const [e, f] = Math.abs(v).toFixed(d).split('.'); const s = e.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); return (v < 0 && +Math.abs(v).toFixed(d) ? '−' : '') + s + (f ? ',' + f : ''); };
+const signo = (v, d) => (+v.toFixed(d) > 0 ? '+' : '') + fmt(v, d);
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const F = D.fechas, N = F.length, B = D.bancos, NOMBRES = Object.keys(B).filter((b) => b !== 'Sistema');
+const mes = (t) => `${MESES[+F[t].slice(5, 7) - 1]} de ${F[t].slice(0, 4)}`;
+const SEG = { total: '', productivo: 'productiva', consumo: 'de consumo', vivienda: 'de vivienda', microcredito: 'de microcrédito', educativo: 'educativa' };
+const NSEG = { productivo: 'Productivo', consumo: 'Consumo', vivienda: 'Vivienda', microcredito: 'Microcrédito', educativo: 'Educativo' };
+const plata = (v) => (v >= 1e6 ? `${fmt(v / 1e6, 1)} mil M` : v >= 1e5 ? `${fmt(v / 1e3)} M` : `${fmt(v / 1e3, 1)} M`);
+const pct = (d) => (v) => `${fmt(v * 100, d)} %`;
+const NORMA = 1, dinero = { f: plata, eje: (v) => (v ? plata(v).replace(',0 ', ' ') : '0'), celda: (v) => fmt(v / 1e3, v < 1e5 ? 1 : 0), u: 'Millones $', d: '%', m: 1 };
+const IND = {
+  cartera: { n: 'Cartera', ...dinero, seg: 1 },
+  morosidad: { n: 'Morosidad', f: pct(2), eje: pct(0), u: '% de cartera', d: 'pp', c: 2, seg: 1, norma: NORMA },
+  temprana: { n: 'Mora temprana', f: pct(2), eje: pct(1), u: '% de cartera', d: 'pp', c: 2, seg: 1, norma: NORMA },
+  cobertura: { n: 'Cobertura', f: pct(0), eje: pct(0), u: '% de mora', d: 'pp', c: 1, norma: NORMA },
+  depositos: { n: 'Depósitos', ...dinero },
+  vista: { n: 'A la vista', largo: 'Depósitos a la vista', f: pct(1), eje: pct(0), u: '% de depós.', d: 'pp', c: 1 },
+  liquidez: { n: 'Liquidez', f: pct(1), eje: pct(0), u: '% de depós.', d: 'pp', c: 1 },
+  roe: { n: 'ROE', largo: 'ROE, ganancia sobre patrimonio', f: pct(1), eje: pct(0), u: '% de patrim.', d: 'pp', c: 1 },
+  roa: { n: 'ROA', largo: 'ROA, ganancia sobre activo', f: pct(2), eje: pct(1), u: '% de activo', d: 'pp', c: 2 },
+  gasto: { n: 'Gastos', largo: 'Gastos de operación', f: pct(1), eje: pct(0), u: '% del margen', d: 'pp', c: 1 },
+  solvencia: { n: 'Solvencia', f: pct(1), eje: pct(0), u: '% de riesgo', d: 'pp', c: 1, minimo: 0.09 },
+};
+const GRUPOS = { 'Crédito': ['cartera', 'morosidad', 'temprana', 'cobertura'], 'Depósitos y liquidez': ['depositos', 'vista', 'liquidez'], 'Resultados y respaldo': ['roe', 'roa', 'gasto', 'solvencia'] };
+// La solvencia se publica un mes después: si el mes elegido aún no la tiene, se usa el último que sí.
+const ultima = B.Sistema.s.findLastIndex((v) => v != null), corte = (ind) => (ind === 'solvencia' ? Math.min(e.t, ultima) : e.t);
+const titulo = () => { const I = IND[e.ind]; return `${I.largo ?? I.n}${I.seg && e.seg !== 'total' ? ' ' + SEG[e.seg] : ''}`; };
+const varia = (ind, a, z) => (a == null || z == null || (IND[ind].m && !z) ? null : IND[ind].m ? (a / z - 1) * 100 : (a - z) * 100);
+let e = { ind: 'morosidad', seg: 'total', grupo: '', orden: 'cartera', t: N - 1, sel: [], ent: 'Sistema', sql: 0, todas: false, rango: 0, ali: '', alo: 'fecha' };
+const val = (b, t) => valor(B[b], e.ind, IND[e.ind].seg ? e.seg : 'total', t);
+const cambio = (b, t) => varia(e.ind, val(b, t), val(b, t - 12));
+const tcambio = (c, u, d = u === '%' ? 1 : 2) => (c == null ? 'sin dato' : `${signo(c, d)} ${u}`);
+const color = (b) => css(`--c${e.sel.findIndex((x) => x && x === b)}`);
+const visibles = () => NOMBRES.filter((b) => (!e.grupo || B[b].grupo === e.grupo));
+
+function titular() {
+  const S = B.Sistema, t = e.t, v = (i, k = t) => valor(S, i, 'total', k), m = v('morosidad'), a = v('morosidad', t - 12);
+  const d = a == null ? 0 : (m - a) * 100;
+  $('titular').textContent = `En ${mes(t)}, ${fmt(m * 100, 2)} de cada 100 dólares prestados por los bancos privados estaban en mora${a == null ? '' : Math.abs(d) < 0.005 ? ', igual que un año antes' : `, ${fmt(Math.abs(d), 2)} ${d < 0 ? 'menos' : 'más'} que un año antes`}. Compara los 23 bancos mes a mes.`;
+  $('cifras').innerHTML = Object.entries({ cartera: 'Cartera de créditos', depositos: 'Depósitos', morosidad: 'Morosidad', liquidez: 'Liquidez', roe: 'ROE', solvencia: 'Solvencia' }).map(([k, n]) => {
+    const h = corte(k), x = v(k, h), c = varia(k, x, v(k, h - 12)), I = IND[k];
+    return `<div><span>${n}${h === t ? '' : `, ${mes(h).split(' ')[0]}`}</span><strong>${I.m ? `$${fmt(x / 1e6, 1)} mil M` : I.f(x)}</strong><small>${c == null ? 'Sin dato de un año antes' : `${tcambio(c, I.d, I.c)} en 12 meses`}</small></div>`;
+  }).join('');
+}
+
+function lista() {
+  const I = IND[e.ind], bs = visibles(), T = corte(e.ind);
+  $('t-lista').textContent = `${I.n}${I.seg && e.seg !== 'total' ? ' ' + SEG[e.seg] : ''}, ${mes(T)}`;
+  $('u-valor').textContent = I.u; $('u-cambio').textContent = `Cambio, ${I.d}`;
+  const o = { nombre: (a, b) => a.localeCompare(b, 'es'), valor: (a, b) => (val(b, T) ?? -9) - (val(a, T) ?? -9), cartera: (a, b) => (valor(B[b], 'cartera', 'total', e.t) ?? -1) - (valor(B[a], 'cartera', 'total', e.t) ?? -1) };
+  bs.sort(o[e.orden]);
+  const top = Math.max(...bs.map((b) => val(b, T) ?? 0), I.m ? 0 : val('Sistema', T) ?? 0) || 1, piso = Math.max(-top, Math.min(0, ...bs.map((b) => val(b, T) ?? 0))), ancho = top - piso;
+  const fila = (b, sis) => {
+    const v = val(b, T), c = cambio(b, T), i = e.sel.indexOf(b), cont = `<span>${b}</span><span class="r">${v == null || (sis && I.m) ? '' : `<i style="margin-left:${(Math.max(piso, Math.min(0, v)) - piso) / ancho * 100}%;width:${Math.min(Math.abs(v), v < 0 ? -piso : top) / ancho * 100}%${sis ? ';background:var(--t2)' : i >= 0 ? `;background:var(--c${i})` : ''}"></i>`}</span><span class="n">${v == null ? (B[b].f[T] == null ? 'no operaba' : 'no aplica') : (I.celda ?? I.f)(v)}</span><span class="n">${c == null ? '' : signo(c, I.c ?? 1) }</span>`;
+    return sis ? `<button type="button" disabled style="cursor:default;color:var(--tx);background:none">${cont}</button>` : `<button type="button" data-b="${b}" aria-pressed="${i >= 0}">${cont}</button>`;
+  };
+  const foco = document.activeElement?.dataset?.b;
+  $('lista').innerHTML = bs.map((b) => fila(b)).join('') + `<div class="sist">${fila('Sistema', 1)}</div>`;
+  if (foco) $('lista').querySelector(`[data-b="${foco}"]`)?.focus();
+}
+
+let G;
+function serie() {
+  const I = IND[e.ind], s = $('serie'), W = s.clientWidth, H = innerWidth > 900 ? 640 : 360, iz = I.m ? 74 : 50, T = corte(e.ind), ar = 34, ab = 30;
+  if (!W) return; // aún sin ancho: el observador vuelve a dibujar
+  const nombre = titulo();
+  const sis = !I.m, sel = e.sel.filter(Boolean), datos = {}, bs = visibles();
+  for (const b of new Set([...bs, ...sel, ...(sis ? ['Sistema'] : [])])) datos[b] = F.map((_, t) => val(b, t));
+  const fijos = [...(sis ? ['Sistema'] : []), ...sel], de = W < 480 ? (fijos.length ? 74 : 12) : fijos.length ? 104 : 12;
+  const t0 = e.rango ? Math.min(N - e.rango, T) : 0, ve = (l) => l.slice(t0).filter((v) => v != null);
+  // La banda va del 25 % al 75 % de los bancos: deja ver lo común sin dibujar 23 líneas.
+  const corteDe = (l, p) => { const k = (l.length - 1) * p, i = Math.floor(k); return l[i] + (l[Math.min(i + 1, l.length - 1)] - l[i]) * (k - i); };
+  const banda = sis ? F.map((_, t) => { const l = bs.map((b) => datos[b][t]).filter((v) => v != null).sort((a, b) => a - b); return t < t0 || l.length < 4 ? null : [corteDe(l, 0.25), corteDe(l, 0.75)]; }) : [];
+  const cotas = [...banda.filter(Boolean).flat(), ...(I.minimo ? [I.minimo] : []), ...(sis || sel.length ? fijos : bs).flatMap((b) => ve(datos[b]))];
+  // El eje se ajusta a lo que se ve. Parte de cero en montos, o si el cero queda cerca.
+  let min = Math.min(...cotas), max = Math.max(...cotas); const aire = (max - min) * 0.06 || max * 0.1 || 1;
+  min = I.m || (min >= 0 && min < max * 0.3) ? 0 : min - aire; max += aire;
+  const paso = [1, 2, 2.5, 4, 5, 10].map((k) => k * 10 ** Math.floor(Math.log10((max - min) / 4))).find((k) => (max - min) / k <= 5.2);
+  const X = (t) => iz + (t - t0) / (N - 1 - t0) * (W - iz - de), Y = (v) => H - ab - (v - min) / (max - min) * (H - ab - ar);
+  G = { X, Y, datos, W, iz, de, max, min, H, t0 };
+  const linea = (l) => { let d = '', on = 0; l.forEach((v, t) => { if (v == null || t < t0) on = 0; else { d += `${on ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`; on = 1; } }); return d; };
+  let g = `<defs><clipPath id="cl"><rect x="${iz}" y="${ar - 6}" width="${W - iz - de + 6}" height="${H - ab - ar + 7}"/></clipPath></defs>`;
+  for (let k = Math.ceil(min / paso); k * paso <= max; k++) { const v = k * paso; g += `<line x1="${iz}" x2="${W - de}" y1="${Y(v)}" y2="${Y(v)}" stroke="${!k && min < 0 ? '#6b7280' : '#2b2e35'}"/><text x="${iz - 8}" y="${Y(v) + 4}" text-anchor="end" fill="#a2a7b1" font-size="13">${paso * 100 % 1 && !I.m ? `${fmt(v * 100, 1)} %` : I.m ? I.eje(v) : `${fmt(v * 100)} %`}</text>`; }
+  const cada = e.rango ? 1 : W < 480 ? 3 : 2;
+  F.forEach((f, t) => { if (t >= t0 && f.slice(5, 7) === '01' && (+f.slice(0, 4) - 2015) % cada === 0) g += `<text x="${X(t)}" y="${H - 8}" text-anchor="${t > t0 ? 'middle' : 'start'}" fill="#a2a7b1" font-size="13">${f.slice(0, 4)}</text>`; });
+  if (I.minimo) g += `<line x1="${iz}" x2="${W - de}" y1="${Y(I.minimo)}" y2="${Y(I.minimo)}" stroke="#a2a7b1" stroke-dasharray="3 5"/><text x="${iz + 4}" y="${Y(I.minimo) - 7}" fill="#c7cad1" font-size="13">Mínimo legal, 9 %</text>`;
+  if (I.norma) for (const [f, tx, an] of [['2020-03', 'Vencido a 60 días', 'end'], ['2023-01', 'Vencido a 31 días', 'start']]) {
+    const t = F.findIndex((x) => x.startsWith(f));
+    if (t >= t0) g += `<line x1="${X(t)}" x2="${X(t)}" y1="${ar - 14}" y2="${H - ab}" stroke="#a2a7b1" stroke-dasharray="3 5"/><text x="${X(t) + (an === 'end' ? -6 : 6)}" y="${ar - 16}" text-anchor="${an}" fill="#c7cad1" font-size="13">${W < 480 ? tx.replace('Vencido a ', '') : tx}</text>`;
+  }
+  let sube = '', baja = '', on = 0;
+  const cierra = () => { if (sube) g += `<path d="${sube}${baja}Z" fill="#6b7488" opacity=".3"/>`; sube = baja = ''; on = 0; };
+  banda.forEach((q, t) => { if (!q) return cierra(); sube += `${on ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(q[1]).toFixed(1)}`; baja = `L${X(t).toFixed(1)} ${Y(q[0]).toFixed(1)}${baja}`; on = 1; }); cierra();
+  g += '<g clip-path="url(#cl)" fill="none" stroke-linejoin="round">' + (sis || sel.length ? '' : bs.map((b) => `<path d="${linea(datos[b])}" stroke="#7b8290" stroke-width="1.25"/>`).join(''))
+    + (sis ? `<path d="${linea(datos.Sistema)}" stroke="#f2f3f5" stroke-width="2.5"/>` : '') + sel.map((b) => `<path d="${linea(datos[b])}" stroke="${color(b)}" stroke-width="2.5"/>`).join('') + '</g>';
+  // Nombres al final de cada línea, separados si se tocan.
+  const fin = fijos.map((b) => { const t = datos[b].findLastIndex((v) => v != null); return { b, x: X(t), y: Y(datos[b][t]) }; }).filter((n) => n.x >= iz).sort((a, b) => a.y - b.y);
+  fin.forEach((n, i) => { n.l = Math.max(n.y, i ? fin[i - 1].l + 18 : 0); });
+  for (let i = fin.length - 1, tope = H - ab; i >= 0; i--) { fin[i].l = Math.min(fin[i].l, tope); tope = fin[i].l - 18; }
+  const breve = { 'General Rumiñahui': 'Rumiñahui', 'Comercial de Manabí': 'C. Manabí' };
+  g += fin.map((n) => `<path d="M${n.x + 3} ${n.y}L${W - de + 9} ${n.l}" stroke="${n.b === 'Sistema' ? '#f2f3f5' : color(n.b)}" opacity=".6"/><text x="${W - de + 13}" y="${n.l + 5}" fill="#f2f3f5" font-size="${W < 480 ? 12 : 14}">${breve[n.b] ?? n.b}</text>`).join('');
+  g += `<line x1="${X(T)}" x2="${X(T)}" y1="${ar}" y2="${H - ab}" stroke="#ff8a5c" stroke-width="1"/>`;
+  for (const b of [...(sis ? ['Sistema'] : []), ...sel]) { const v = datos[b][T]; if (v != null && v <= max && v >= min) g += `<circle cx="${X(T)}" cy="${Y(v)}" r="5" fill="${b === 'Sistema' ? '#f2f3f5' : color(b)}" stroke="#14161a" stroke-width="2"/>`; }
+  s.setAttribute('height', H);
+  s.innerHTML = g + `<g id="cursor"></g>`;
+  s.setAttribute('aria-label', `${nombre} por banco, de ${mes(0)} a ${mes(N - 1)}. Los valores del mes elegido están en la lista.`);
+  $('t-serie').textContent = nombre;
+  $('rango').innerHTML = [[36, '3 años'], [60, '5 años'], [0, 'Todo']].map(([n, x]) => `<button type="button" data-n="${n}" aria-pressed="${e.rango === n}">${x}</button>`).join('');
+  const lee1 = (b) => (datos[b][T] == null ? 'sin dato' : I.f(datos[b][T]));
+  $('clave').innerHTML = `<span>${mayus(mes(T))}:</span>` + fijos.map((b) => `<span><i style="background:${b === 'Sistema' ? '#f2f3f5' : color(b)}"></i>${b} <b>${lee1(b)}</b></span>`).join('') + (sis ? (banda[T] ? `<span><i class="banda"></i>Mitad central de los bancos <b>${I.f(banda[T][0]).replace(' %', '')} a ${I.f(banda[T][1])}</b></span>` : '') : sel.length ? '' : '<span><i style="background:#7b8290"></i>Cada banco</span>');
+  $('n-serie').textContent = `${sis && banda[T] ? 'La banda deja fuera al 25 % de los bancos con el valor más alto y al 25 % con el más bajo. ' : ''}Pasa el cursor para ver otros bancos y toca para cambiar el mes.${min ? ' El eje no empieza en cero.' : ''}`;
+}
+
+const globo = $('globo');
+function mueve(ev) {
+  const r = $('serie').getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+  const t = Math.max(G.t0, Math.min(N - 1, G.t0 + Math.round((x - G.iz) / (G.W - G.iz - G.de) * (N - 1 - G.t0)))), sel = e.sel.filter(Boolean);
+  const fijos = [...(G.datos.Sistema ? ['Sistema'] : []), ...sel];
+  let cerca, dm = 26;
+  for (const b in G.datos) { const v = G.datos[b][t]; if (v == null || v > G.max || v < G.min || fijos.includes(b)) continue; const d = Math.abs(G.Y(v) - y); if (d < dm) { dm = d; cerca = b; } }
+  const ver = [...fijos, ...(cerca ? [cerca] : [])], tono = (b) => (b === 'Sistema' ? '#f2f3f5' : sel.includes(b) ? color(b) : '#a2a7b1');
+  let c = `<line x1="${G.X(t)}" x2="${G.X(t)}" y1="34" y2="${G.H - 30}" stroke="#a2a7b1"/>`;
+  if (cerca) { let d = '', on = 0; G.datos[cerca].forEach((v, k) => { if (v == null || k < G.t0) on = 0; else { d += `${on ? 'L' : 'M'}${G.X(k).toFixed(1)} ${G.Y(v).toFixed(1)}`; on = 1; } }); c += `<path d="${d}" fill="none" stroke="#c7cad1" stroke-width="1.5" clip-path="url(#cl)"/>`; }
+  for (const b of ver) { const v = G.datos[b][t]; if (v != null && v <= G.max && v >= G.min) c += `<circle cx="${G.X(t)}" cy="${G.Y(v)}" r="4.5" fill="${tono(b)}" stroke="#14161a" stroke-width="2"/>`; }
+  $('cursor').innerHTML = c;
+  globo.innerHTML = `<b>${mes(t)}</b>` + ver.map((b) => `<div><span><i style="background:${tono(b)}"></i>${b}</span><span class="n">${G.datos[b][t] == null ? 'sin dato' : IND[e.ind].f(G.datos[b][t])}</span></div>`).join('');
+  globo.style.opacity = 1;
+  const a = globo.offsetWidth, izq = ev.clientX + 18 + a > innerWidth ? ev.clientX - a - 18 : ev.clientX + 18;
+  globo.style.transform = `translate(${Math.max(4, izq)}px,${Math.max(4, Math.min(innerHeight - globo.offsetHeight - 4, ev.clientY - 30))}px)`;
+  return t;
+}
+const sale = () => { globo.style.opacity = 0; if ($('cursor')) $('cursor').innerHTML = ''; };
+
+function porque() {
+  const c = causas(B[e.ent], e.t), s = $('causas'), W = s.clientWidth, de = e.ent === 'Sistema' ? 'la banca privada' : e.ent;
+  if (!c) { s.innerHTML = ''; $('tabla').innerHTML = ''; $('t-causas').textContent = `No hay datos de ${de} para comparar ${mes(e.t)} con un año antes.`; return; }
+  const tot = (k) => c.reduce((a, x) => a + x[k], 0) * 100, total = tot('mora') + tot('mezcla');
+  const m = Math.max(...c.flatMap((x) => [Math.abs(x.mora), Math.abs(x.mezcla)])) * 100 * 1.05 || 1, iz = 104, val2 = 52, Z = iz + val2 + (W - iz - 2 * val2) / 2, K = (W - iz - 2 * val2) / 2 / m;
+  const barra = (v, y, col) => { const w = Math.abs(v) * K, x = v < 0 ? Z - w : Z, r = Math.min(4, w), t = signo(v, 2); return `<path fill="${col}" d="${v < 0 ? `M${Z} ${y}h${-(w - r)}q${-r} 0 ${-r} ${r}v${18 - 2 * r}q0 ${r} ${r} ${r}h${w - r}z` : `M${Z} ${y}h${w - r}q${r} 0 ${r} ${r}v${18 - 2 * r}q0 ${r} ${-r} ${r}h${-(w - r)}z`}"/><text x="${v < 0 ? x - 6 : x + w + 6}" y="${y + 14}" font-size="13" fill="#c7cad1" text-anchor="${v < 0 ? 'end' : 'start'}">${t}</text>`; };
+  s.innerHTML = c.map((x, i) => { const y = 8 + i * 60; return `<text x="0" y="${y + 24}" fill="#f2f3f5" font-size="14.5">${NSEG[x.segmento]}</text>${barra(x.mora * 100, y, css('--c0'))}${barra(x.mezcla * 100, y + 20, css('--c1'))}`; }).join('') + `<line x1="${Z}" x2="${Z}" y1="0" y2="304" stroke="#a2a7b1"/><text x="${Z}" y="324" text-anchor="middle" font-size="13" fill="#a2a7b1">Puntos porcentuales</text>`;
+  s.setAttribute('aria-label', 'Aporte de cada segmento al cambio de la morosidad. Los valores están en la tabla.');
+  const may = [...c].sort((a, b) => Math.abs(b.mora + b.mezcla) - Math.abs(a.mora + a.mezcla))[0], ap = (may.mora + may.mezcla) * 100;
+  const Ent = de[0].toUpperCase() + de.slice(1);
+  $('t-causas').textContent = Math.abs(total) < 0.005 ? `La morosidad de ${de} casi no cambió en 12 meses.` : `${Ent}: la morosidad ${total < 0 ? 'bajó' : 'subió'} ${fmt(Math.abs(total), 2)} puntos en los 12 meses hasta ${mes(e.t)}. El mayor aporte fue ${{ productivo: 'del crédito productivo', consumo: 'del consumo', vivienda: 'de vivienda', microcredito: 'del microcrédito', educativo: 'del crédito educativo' }[may.segmento]}, con ${signo(ap, 2)}.`;
+  $('tabla').innerHTML = `<thead><tr><th>Segmento</th><th>Morosidad hoy</th><th>Por mora</th><th>Por peso</th><th>Total</th></tr></thead><tbody>${c.map((x) => { const v = valor(B[e.ent], 'morosidad', x.segmento, e.t); return `<tr><td>${NSEG[x.segmento]}</td><td class="n">${v == null ? 'sin cartera' : fmt(v * 100, 2) + ' %'}</td><td class="n">${signo(x.mora * 100, 2)}</td><td class="n">${signo(x.mezcla * 100, 2)}</td><td class="n">${signo((x.mora + x.mezcla) * 100, 2)}</td></tr>`; }).join('')}</tbody><tfoot><tr><td>Total</td><td class="n">${fmt(valor(B[e.ent], 'morosidad', 'total', e.t) * 100, 2)} %</td><td class="n">${signo(tot('mora'), 2)}</td><td class="n">${signo(tot('mezcla'), 2)}</td><td class="n">${signo(total, 2)}</td></tr></tfoot>`;
+}
+
+const AL = { cartera: 'Cartera', depositos: 'Depósitos', morosidad: 'Morosidad', liquidez: 'Liquidez' };
+const enAl = (i, v) => (IND[i].m ? `${signo(v * 100, 1)} %` : `${signo(v * 100, 2)} pp`);
+const NORMA31 = F.findIndex((f) => f.startsWith('2023-01'));
+const fuerza = ([, , , c, h, d]) => (c - h) / (4 * d); // 1 es el límite de lo esperado
+const doce = () => D.alertas.filter(([t]) => t <= e.t && t > e.t - 12);
+const mesc = (t) => `${MESES[+F[t].slice(5, 7) - 1].slice(0, 3)} ${F[t].slice(0, 4)}`;
+const mayus = (x) => x[0].toUpperCase() + x.slice(1);
+const NENT = () => (e.ent === 'Sistema' ? 'Toda la banca privada' : e.ent);
+const lugar = (k) => { const p = puesto(B, e.ent, k, corte(k)); return p ? `Puesto ${p[0]} de ${p[1]}` : ''; };
+const tam = { Grande: 'Banco grande', Mediano: 'Banco mediano', 'Pequeño': 'Banco pequeño', Sistema: 'Suma de los bancos privados' };
+const dato = (k) => { const I = IND[k], h = corte(k), v = valor(B[e.ent], k, 'total', h); return { I, h, v, tx: v == null ? '–' : I.m ? `$${plata(v)}` : I.f(v), c: varia(k, v, valor(B[e.ent], k, 'total', h - 12)) }; };
+
+function chispa(k, h) {
+  const l = F.map((_, t) => valor(B[e.ent], k, 'total', t)), ok = l.filter((v) => v != null); if (!ok.length) return '';
+  const a = Math.min(...ok), z = Math.max(...ok), X = (t) => 2 + t / (N - 1) * 156, Y = (v) => 31 - (z > a ? (v - a) / (z - a) : 0.5) * 28;
+  let d = '', on = 0; l.forEach((v, t) => { if (v == null) on = 0; else { d += `${on ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`; on = 1; } });
+  return `<svg viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="#a2a7b1" stroke-width="1.5" vector-effect="non-scaling-stroke"/>${l[h] == null ? '' : `<path d="M${X(h)} 0V34" stroke="#ff8a5c" stroke-width="1" vector-effect="non-scaling-stroke"/>`}</svg>`;
+}
+
+const partesDep = () => { const b = B[e.ent], t = e.t; return [['A la vista', b.v[t], '--c0'], ['A plazo', b.z[t], '--c1'], ['Restringidos y otros', Math.max(0, b.o[t] - b.v[t] - b.z[t]), '--c2']].filter(([, v]) => v / b.o[t] >= 0.0005); };
+function ficha() {
+  const b = B[e.ent], t = e.t, sis = e.ent === 'Sistema';
+  $('f-nombre').textContent = NENT();
+  if (b.f[t] == null) { $('f-nota').textContent = `Este banco aún no operaba en ${mes(t)}. Elige un mes más reciente.`; for (const i of ['f-cifras', 'f-segmentos', 'f-depositos', 'f-alertas']) $(i).innerHTML = ''; $('b-imagen').disabled = true; return; }
+  $('b-imagen').disabled = false;
+  $('f-nota').textContent = `${tam[b.grupo]}, ${mes(t)}.${sis ? '' : ' El puesto 1 es el valor más alto, que no siempre es el mejor.'} Cada línea va de ${F[0].slice(0, 4)} a ${F[N - 1].slice(0, 4)}.`;
+  $('f-cifras').innerHTML = ['cartera', 'depositos', 'morosidad', 'temprana', 'cobertura', 'liquidez', 'roe', 'roa', 'gasto', 'solvencia'].map((k) => {
+    const { I, h, v, tx, c } = dato(k);
+    return `<div><span>${I.n}${h === t ? '' : `, ${mes(h).split(' ')[0]}`}</span><strong>${tx}</strong><small>${v == null ? 'No aplica este mes' : [lugar(k), c == null ? '' : `${tcambio(c, I.d, I.c)} en 12 meses`].filter(Boolean).join('<br>')}</small>${chispa(k, h)}</div>`;
+  }).join('');
+  const tot = valor(b, 'cartera', 'total', t), filas = SEGMENTOS.map((s) => [s, b.b[s][t]]).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]);
+  $('f-segmentos').innerHTML = filas.length ? `<thead><tr><th>Segmento</th><th>Millones $</th><th>Parte de la cartera</th><th>Morosidad</th></tr></thead><tbody>${filas.map(([s, v]) => `<tr><td>${NSEG[s]}</td><td class="n">${fmt(v / 1e3, 1)}</td><td class="n"><div class="peso"><span class="op"><i style="width:${v / tot * 100}%"></i></span>${fmt(v / tot * 100, 1)} %</div></td><td class="n">${fmt(valor(b, 'morosidad', s, t) * 100, 2)} %</td></tr>`).join('')}</tbody>` : '<tbody><tr><td>No tenía cartera de créditos.</td></tr></tbody>';
+  const P = partesDep(), o = b.o[t];
+  $('f-depositos').innerHTML = o ? `<div class="mezcla" aria-hidden="true">${P.map(([, v, c]) => (v > 0 ? `<i style="flex:${v / o} 1 0;background:var(${c})"></i>` : '')).join('')}</div>${P.map(([n, v, c]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:15px;color:var(--t2)"><span class="clave" style="margin:0;min-height:0"><span><i class="pt" style="background:var(${c})"></i>${n}</span></span><span class="n">$${plata(v)} · ${fmt(v / o * 100, 1)} %</span></div>`).join('')}` : '<p class="nota">No tenía depósitos del público.</p>';
+  const al = sis ? doce() : doce().filter((a) => a[1] === e.ent);
+  $('f-alertas').innerHTML = sis ? `<p class="nota">${al.length} en los 23 bancos. Están en la sección de alertas.</p>` : al.length ? al.map(([k, , i, c]) => `<p class="nota" style="font-size:15px;color:var(--t2)">${mayus(mes(k))}: ${AL[i].toLowerCase()} ${enAl(i, c)} en un mes.</p>`).join('') : '<p class="nota">Ninguna: se movió dentro de lo habitual.</p>';
+}
+
+function cuenta(a) {
+  const [t, , i, c, h, d] = a, sube = c > 0, num = `${fmt(Math.abs(c) * 100, i === 'morosidad' ? 2 : 1)} ${IND[i].m ? '%' : 'puntos'}`, n = (v) => signo(v * 100, i === 'morosidad' ? 2 : 1);
+  const frase = i === 'depositos' ? `Los depósitos ${sube ? 'subieron' : 'bajaron'}` : `La ${AL[i].toLowerCase()} ${sube ? 'subió' : 'bajó'}`;
+  return [`${frase} <b>${num}</b>${i === 'morosidad' && t === NORMA31 ? ', el mes en que cambió la norma' : ''}`, `Lo esperado: entre ${n(h - 4 * d)} y ${n(h + 4 * d)}`];
+}
+// Todas las tiras usan la misma escala: la zona gris es lo esperado en ese banco y el punto, lo que pasó.
+function tira(a) {
+  const f = fuerza(a), TOPE = 4, X = (v) => 150 + v / TOPE * 140, x = X(Math.max(-TOPE, Math.min(TOPE, f))), col = f > 0 ? 'var(--c0)' : 'var(--c1)';
+  const veces = `${fmt(Math.abs(f), 1)}×`, dentro = Math.abs(x - 150) > 100;
+  return `<svg viewBox="0 0 300 34" aria-hidden="true"><path d="M6 17H294" stroke="#3d414b"/><rect x="${X(-1)}" y="10" width="${X(1) - X(-1)}" height="14" rx="3" fill="#3d434f"/><path d="M150 7V27" stroke="#a2a7b1"/><path d="M${X(Math.sign(f))} 17H${x}" stroke="${col}" stroke-width="2.5"/>${Math.abs(f) > TOPE ? `<path d="M${x} 10l${f > 0 ? 9 : -9} 7l${f > 0 ? -9 : 9} 7z" fill="${col}"/>` : `<circle cx="${x}" cy="17" r="6" fill="${col}" stroke="#181a1f" stroke-width="2"/>`}<text x="${dentro ? x + (f > 0 ? -12 : 12) : x + (f > 0 ? 12 : -12)}" y="${dentro ? 9 : 22}" text-anchor="${(f > 0) !== dentro ? 'start' : 'end'}" fill="#f2f3f5" stroke="#181a1f" stroke-width="7" paint-order="stroke" font-size="13">${veces}</text></svg>`;
+}
+let AM;
+function alertas() {
+  const pasa = (a) => !e.ali || a[2] === e.ali, todas12 = doce(), l = todas12.filter(pasa), ver = (e.alo === 'lejos' ? [...l].sort((a, b) => Math.abs(fuerza(b)) - Math.abs(fuerza(a))) : l), corta = e.todas ? ver : ver.slice(0, 8);
+  $('a-filtro').innerHTML = [['', 'Todos'], ...Object.entries(AL)].map(([k, n]) => `<button type="button" data-k="${k}" aria-pressed="${e.ali === k}">${n} ${k ? todas12.filter((a) => a[2] === k).length : todas12.length}</button>`).join('');
+  $('a-orden').value = e.alo;
+  const s = $('a-meses'), W = s.clientWidth;
+  $('a-nota').textContent = `${l.length === 1 ? '1 alerta' : `${l.length} alertas`} en los 12 meses hasta ${mes(e.t)}`;
+  $('a-cab').hidden = !l.length;
+  $('a-tabla').innerHTML = corta.map((a) => { const [q, w] = cuenta(a), f = fuerza(a); return `<button type="button" class="al" data-t="${a[0]}" data-b="${a[1]}" data-i="${a[2]}"><span>${mesc(a[0])}</span><b>${a[1]}</b><span>${q}<small>${w}</small></span><span role="img" aria-label="${fmt(Math.abs(f), 1)} veces el límite esperado, hacia ${f > 0 ? 'arriba' : 'abajo'}">${tira(a)}</span></button>`; }).join('') || '<p class="nota">Ninguna: todos los bancos se movieron dentro de lo esperado.</p>';
+  $('a-mas').hidden = l.length <= 8; $('a-mas').textContent = e.todas ? 'Ver menos' : `Ver las ${l.length}`;
+  if (!W) return;
+  const cta = F.map((_, t) => D.alertas.filter((a) => a[0] === t && pasa(a)).length), m = Math.max(...cta), iz = 24, p = (W - iz) / N, Y = (v) => 122 - v / m * 88, X = (t) => iz + t * p;
+  AM = { iz, p, cta };
+  const paso = m > 5 ? 3 : m > 2 ? 2 : 1;
+  let g = `<rect x="${X(e.t - 11)}" y="24" width="${p * 12}" height="98" fill="#ff8a5c" opacity=".1"/><text x="${W}" y="14" text-anchor="end" font-size="13" fill="#ffb899">12 meses elegidos</text>`.replace(`x="${W}" y="14" text-anchor="end"`, X(e.t - 5.5) > W - 60 ? `x="${W}" y="14" text-anchor="end"` : `x="${Math.max(60, X(e.t - 5.5))}" y="14" text-anchor="middle"`);
+  for (let v = 0; v <= m; v += paso) g += `<line x1="${iz}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v ? '#2b2e35' : '#3d414b'}"/><text x="${iz - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="13" fill="#a2a7b1">${v}</text>`;
+  g += cta.map((c, t) => (c ? `<rect x="${X(t) + 0.5}" y="${Y(c)}" width="${Math.max(1, p - (p > 4 ? 2 : 1))}" height="${122 - Y(c)}" rx="${Math.min(2, p / 4)}" fill="${t <= e.t && t > e.t - 12 ? '#ff8a5c' : '#6b7280'}"/>` : '')).join('');
+  if ((!e.ali || e.ali === 'morosidad') && Math.abs(e.t - 5.5 - NORMA31) * p > (W < 480 ? 110 : 160)) g += `<text x="${X(NORMA31) + p / 2}" y="14" text-anchor="middle" font-size="13" fill="#c7cad1">${W < 480 ? 'Nueva norma' : 'Cambió la norma de mora'}</text><path d="M${X(NORMA31) + p / 2} 19V${Y(cta[NORMA31]) - 3}" stroke="#a2a7b1"/>`;
+  g += F.map((f, t) => (f.slice(5, 7) === '01' && (+f.slice(0, 4) - 2015) % (W < 480 ? 3 : 2) === 0 ? `<text x="${X(t)}" y="142" font-size="13" fill="#a2a7b1">${f.slice(0, 4)}</text>` : '')).join('');
+  s.innerHTML = g;
+  s.setAttribute('aria-label', 'Número de alertas por mes en los 23 bancos. La lista muestra las de los 12 meses elegidos.');
+}
+const mesAl = (ev) => Math.max(0, Math.min(N - 1, Math.floor((ev.clientX - $('a-meses').getBoundingClientRect().left - AM.iz) / AM.p)));
+function globoAl(ev) {
+  const t = mesAl(ev), l = D.alertas.filter((a) => a[0] === t && (!e.ali || a[2] === e.ali));
+  globo.innerHTML = `<b>${mayus(mes(t))}</b>` + (l.length ? l.slice(0, 6).map((a) => `<div><span>${a[1]}</span><span>${AL[a[2]]}</span></div>`).join('') + (l.length > 6 ? `<div>y ${l.length - 6} más</div>` : '') : '<div>Sin alertas</div>');
+  globo.style.opacity = 1; const a = globo.offsetWidth;
+  globo.style.transform = `translate(${Math.max(4, ev.clientX + 16 + a > innerWidth ? ev.clientX - a - 16 : ev.clientX + 16)}px,${Math.max(4, Math.min(innerHeight - globo.offsetHeight - 4, ev.clientY - 30))}px)`;
+}
+
+// Imagen cuadrada de la ficha, dibujada aquí mismo: no sale nada del navegador.
+async function imagen() {
+  await Promise.all(['400 30px Geist', '640 30px Geist'].map((f) => document.fonts.load(f)));
+  const c = document.createElement('canvas'), L = 1200, x = c.getContext('2d'); c.width = c.height = L;
+  const t = (s, a, b, tam2, col = '#f2f3f5', peso = 400, al = 'left') => { x.font = `${peso} ${tam2}px Geist, Arial, sans-serif`; x.fillStyle = col; x.textAlign = al; x.fillText(s, a, b); };
+  x.fillStyle = '#101114'; x.fillRect(0, 0, L, L); x.fillStyle = '#ff8a5c'; x.fillRect(72, 76, 56, 6);
+  t(NENT(), 72, 152, 60, undefined, 640); t(`${tam[B[e.ent].grupo]}, ${mes(e.t)}`, 72, 200, 28, '#a2a7b1');
+  ['cartera', 'depositos', 'morosidad', 'liquidez', 'roe', 'solvencia'].forEach((k, i) => {
+    const { I, h, tx, c: ca } = dato(k), a = 72 + (i % 3) * 362, b = 296 + Math.floor(i / 3) * 206;
+    t(I.n + (h === e.t ? '' : `, ${mes(h).split(' ')[0]}`), a, b, 26, '#c7cad1'); t(tx, a, b + 62, 54, undefined, 640);
+    t(ca == null ? '' : `${tcambio(ca, I.d, I.c)} en 12 meses`, a, b + 100, 23, '#a2a7b1'); t(lugar(k), a, b + 132, 23, '#a2a7b1');
+  });
+  x.fillStyle = '#2b2e35'; x.fillRect(72, 680, L - 144, 2);
+  t('Cartera por segmento', 72, 736, 28, undefined, 640); t('Morosidad', L - 72, 736, 24, '#a2a7b1', 400, 'right');
+  const b = B[e.ent], tot = valor(b, 'cartera', 'total', e.t);
+  SEGMENTOS.map((s) => [s, b.b[s][e.t]]).filter(([, v]) => v > 0).sort((p, q) => q[1] - p[1]).forEach(([s, v], i) => {
+    const y = 790 + i * 54; t(NSEG[s], 72, y, 26, '#c7cad1'); x.fillStyle = '#6b7280'; x.beginPath(); x.roundRect(270, y - 19, Math.max(2, v / tot * 520), 20, [0, 4, 4, 0]); x.fill();
+    t(`${fmt(v / tot * 100, 1)} %`, 282 + v / tot * 520, y, 24); t(`${fmt(valor(b, 'morosidad', s, e.t) * 100, 2)} %`, L - 72, y, 26, '#f2f3f5', 400, 'right');
+  });
+  x.fillStyle = '#2b2e35'; x.fillRect(72, 1064, L - 144, 2);
+  t('Fuente: Superintendencia de Bancos del Ecuador. Cálculos propios.', 72, 1108, 23, '#a2a7b1'); t(e.ent === 'Sistema' ? 'Radar de la banca ecuatoriana' : 'Puesto 1: el valor más alto de los 23 bancos.', 72, 1142, 23, '#a2a7b1'); t('stivenmartinez.com', L - 72, 1142, 25, '#ff8a5c', 640, 'right');
+  const u = c.toDataURL('image/png');
+  $('i-imagen').src = u; $('i-imagen').alt = `Ficha de ${NENT()}, ${mes(e.t)}`; $('a-imagen').href = u; $('a-imagen').download = `ficha-${NENT().toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').replace(/ +/g, '-')}-${F[e.t].slice(0, 7)}.png`;
+  $('d-imagen').showModal();
+}
+// La dirección guarda el banco y el mes, para compartir la ficha con un enlace.
+function direccion() { try { history.replaceState(null, '', e.ent === 'Sistema' && e.t === N - 1 ? location.pathname + location.search : `#banco=${encodeURIComponent(e.ent)}&mes=${F[e.t].slice(0, 7)}`); } catch { /* sin historial */ } }
+function lee() { const h = new URLSearchParams(location.hash.slice(1)), t = F.findIndex((f) => f.slice(0, 7) === h.get('mes')); if (t >= 12) e.t = t; if (B[h.get('banco')]) { e.ent = h.get('banco'); return true; } return false; }
+
+function consulta() {
+  $('pestanas').innerHTML = SQL.map(([n], i) => `<button type="button" data-i="${i}" aria-pressed="${i === e.sql}">${n}</button>`).join('');
+  const esc = SQL[e.sql][1].replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  $('sql').innerHTML = esc.split('\n').map((l) => { const k = l.indexOf('--'), a = k < 0 ? l : l.slice(0, k); return a.replace(/\b(CREATE OR REPLACE|TABLE|VIEW|SELECT|FROM|LEFT JOIN|FULL JOIN|JOIN|WHERE|GROUP BY ALL|GROUP BY|HAVING|ORDER BY|PARTITION BY|WINDOW|WITH|OVER|FILTER|USING|UNPIVOT|UNION ALL|CASE|WHEN|THEN|END|AS|ON|AND|OR|IN|NOT|NULL|IS|INTERVAL)\b/g, '<b>$1</b>') + (k < 0 ? '' : `<i>${l.slice(k)}</i>`); }).join('\n');
+  $('sql').scrollTop = 0;
+}
+
+function todo() {
+  $('indicadores').innerHTML = Object.entries(GRUPOS).map(([g, ks]) => `<div>${g}<div class="fila">${ks.map((k) => `<button type="button" data-k="${k}" aria-pressed="${k === e.ind}">${IND[k].n}</button>`).join('')}</div></div>`).join('');
+  $('segmento').disabled = !IND[e.ind].seg; $('segmento').value = IND[e.ind].seg ? e.seg : 'total'; $('grupo').value = e.grupo; $('orden').value = e.orden; 
+  mesNuevo(); consulta();
+}
+function mesNuevo() { $('mes').value = e.t; $('v-mes').textContent = mayus(mes(e.t)); $('m-menos').disabled = e.t <= 12; $('m-mas').disabled = e.t >= N - 1; for (const b of $('anos').children) b.toggleAttribute('aria-current', b.textContent === F[e.t].slice(0, 4)); $('mes').setAttribute('aria-valuetext', mes(e.t)); titular(); lista(); serie(); entidad(); alertas(); }
+function entidad() { $('entidad').value = $('entidad2').value = e.ent; ficha(); porque(); direccion(); }
+
+$('mes').max = N - 1; $('mes').min = 12;
+$('entidad').innerHTML = $('entidad2').innerHTML = ['Sistema', ...NOMBRES].map((b) => `<option value="${b}">${b === 'Sistema' ? 'Toda la banca privada' : b}</option>`).join('');
+$('indicadores').addEventListener('click', (ev) => { const k = ev.target.dataset.k; if (k) { e.ind = k; todo(); $('indicadores').querySelector(`[data-k=${k}]`).focus(); } });
+$('pestanas').addEventListener('click', (ev) => { const i = ev.target.dataset.i; if (i) { e.sql = +i; consulta(); $('pestanas').children[i].focus(); } });
+const DE = 12, LUGAR = (t) => (t - DE) / (N - 1 - DE) * 100;
+const anos = () => { const c = innerWidth < 480 ? 3 : innerWidth < 1000 ? 2 : 1; $('anos').innerHTML = F.map((f, t) => (t >= DE && f.slice(5, 7) === '01' && (+f.slice(0, 4) - 2017) % c === 0 ? `<button type="button" tabindex="-1" data-t="${t}" style="left:${LUGAR(t)}%">${f.slice(0, 4)}</button>` : '')).join(''); };
+const ICONO = { play: 'M4 2.5v11l9-5.5z', pausa: 'M4 3h3v10H4zM9 3h3v10H9z' };
+let reloj;
+const para = () => { clearInterval(reloj); reloj = null; $('m-play').innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="${ICONO.play}"/></svg>`; $('m-play').setAttribute('aria-label', 'Reproducir mes a mes'); };
+const va = (t) => { para(); e.t = Math.max(DE, Math.min(N - 1, t)); mesNuevo(); };
+anos(); para();
+$('m-play').addEventListener('click', () => {
+  if (reloj) return para();
+  if (e.t >= N - 1) e.t = DE; // desde el final, empieza de nuevo
+  $('m-play').innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="${ICONO.pausa}"/></svg>`; $('m-play').setAttribute('aria-label', 'Pausar');
+  mesNuevo(); reloj = setInterval(() => { e.t += 1; mesNuevo(); if (e.t >= N - 1) para(); }, 180);
+});
+$('m-menos').addEventListener('click', () => va(e.t - 1)); $('m-mas').addEventListener('click', () => va(e.t + 1));
+$('anos').addEventListener('click', (ev) => { if (ev.target.dataset.t) va(+ev.target.dataset.t); });
+$('mes').addEventListener('input', (ev) => va(+ev.target.value));
+for (const [id, k] of [['segmento', 'seg'], ['grupo', 'grupo'], ['orden', 'orden']]) $(id).addEventListener('change', (ev) => { e[k] = ev.target.value; lista(); serie(); });
+for (const id of ['entidad', 'entidad2']) $(id).addEventListener('change', (ev) => { e.ent = ev.target.value; entidad(); });
+$('b-imagen').addEventListener('click', imagen); $('c-imagen').addEventListener('click', () => $('d-imagen').close());
+$('a-mas').addEventListener('click', () => { e.todas = !e.todas; alertas(); });
+$('a-meses').addEventListener('click', (ev) => { va(mesAl(ev)); });
+$('a-meses').addEventListener('pointermove', globoAl); $('a-meses').addEventListener('pointerleave', sale);
+$('a-filtro').addEventListener('click', (ev) => { const k = ev.target.dataset.k; if (k == null) return; e.ali = k; e.todas = false; alertas(); $('a-filtro').querySelector(`[data-k="${k}"]`).focus(); });
+$('a-orden').addEventListener('change', (ev) => { e.alo = ev.target.value; alertas(); });
+$('a-tabla').addEventListener('click', (ev) => { const d = ev.target.closest('.al')?.dataset; if (!d) return; para(); e.ind = d.i; e.t = Math.max(12, +d.t); e.sel = [d.b]; e.seg = 'total'; e.ent = d.b; todo(); $('indicadores').scrollIntoView({ block: 'start' }); });
+$('lista').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-b]')?.dataset.b; if (!b) return;
+  const i = e.sel.indexOf(b);
+  if (i >= 0) e.sel[i] = null; else { const l = [0, 1, 2].find((k) => !e.sel[k]); e.sel[l ?? 2] = b; } // cada banco conserva su color
+  lista(); serie();
+});
+$('rango').addEventListener('click', (ev) => { const n = ev.target.dataset.n; if (n) { e.rango = +n; serie(); $('rango').querySelector(`[data-n="${n}"]`).focus(); } });
+$('serie').addEventListener('pointermove', mueve);
+$('serie').addEventListener('click', (ev) => { va(mueve(ev)); });
+$('serie').addEventListener('pointerleave', sale);
+addEventListener('scroll', sale, { passive: true });
+
+const NOM = { 'cartera por segmento = cuenta 14 + provisiones': 'La cartera por segmento cuadra con el balance', 'serie = boletín mensual, cuenta por cuenta': 'Las series coinciden con el boletín mensual', 'tramos de atraso = cartera vencida': 'Los días de atraso suman la cartera vencida', 'suma de los 23 bancos = sistema, último mes': 'Los 23 bancos suman el total del sistema' };
+const pub = D.validacion.filter(([n]) => n.startsWith('indicador')), otras = D.validacion.filter(([n]) => !n.startsWith('indicador'));
+$('validacion').innerHTML = '<thead><tr><th>Prueba</th><th>Comparaciones</th><th>Diferencias</th></tr></thead><tbody>' + [['Los indicadores coinciden con los publicados', pub.reduce((a, p) => a + p[1], 0), pub.reduce((a, p) => a + p[2], 0)], ...otras.map(([n, c, m]) => [NOM[n], c, m])].map(([n, c, m]) => `<tr><td>${n}</td><td class="n">${fmt(c)}</td><td class="n">${m}</td></tr>`).join('') + '</tbody>';
+
+let ancho = 0;
+const observador = new ResizeObserver(() => { if (innerWidth !== ancho) { ancho = innerWidth; anos(); serie(); porque(); alertas(); } });
+const inicia = () => { const ir = lee(); todo(); observador.observe(document.body); if (ir) $('ficha').scrollIntoView(); };
+addEventListener('hashchange', () => { if (lee()) { todo(); $('ficha').scrollIntoView(); } });
+inicia();
+}
+</script>
+</body>
+</html>
