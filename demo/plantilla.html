@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Radar de la banca ecuatoriana</title>
-<meta name="description" content="Cartera, morosidad, depósitos, rentabilidad y solvencia de los 23 bancos privados de Ecuador, mes a mes, con datos públicos de la Superintendencia de Bancos y SQL.">
+<meta name="description" content="Cartera, morosidad, depósitos, rentabilidad y solvencia de los 23 bancos privados de Ecuador, mes a mes, con datos públicos de la Superintendencia de Bancos.">
 <link rel="canonical" href="https://www.stivenmartinez.com/proyectos/radar-banca">
 <meta property="og:title" content="Radar de la banca ecuatoriana">
 <meta property="og:description" content="Compara la cartera, la morosidad, los depósitos y la rentabilidad de los bancos privados de Ecuador, mes a mes.">
@@ -72,8 +72,6 @@ dialog img{display:block;width:100%;border-radius:8px}dialog p{font-size:14px;ma
 table{width:100%;border-collapse:collapse;font-size:15px}th{font-weight:500;color:var(--t3);font-size:14px;text-align:right;vertical-align:bottom}th,td{padding:9px 6px;border-bottom:1px solid var(--line)}td{text-align:right}th:first-child,td:first-child{text-align:left;padding-left:0}
 tfoot td{font-weight:640;border:0}
 ul{margin:0;padding:0;list-style:none}li{padding:12px 0;border-bottom:1px solid var(--line);color:var(--t2);max-width:75ch}li b{color:var(--tx)}
-pre{margin:14px 0 0;padding:18px;max-height:460px;overflow:auto;background:#0b0c0e;border:1px solid var(--line);border-radius:10px;font:13.5px/1.6 Mono,monospace;color:var(--t2);tab-size:4}
-pre b{color:#ffb899;font-weight:500}pre i{color:#8b919c;font-style:normal}
 #globo{position:fixed;left:0;top:0;pointer-events:none;background:#23262d;border:1px solid var(--l2);border-radius:6px;padding:8px 11px;font-size:14px;opacity:0;max-width:260px;z-index:2}
 #globo div{display:flex;justify-content:space-between;gap:16px}#globo i{display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle}
 footer{padding:28px 0 48px;border-top:1px solid var(--line);font-size:14.5px;color:var(--t3)}footer p{color:var(--t3)}
@@ -156,17 +154,10 @@ footer{padding:28px 0 48px;border-top:1px solid var(--line);font-size:14.5px;col
   <p class="nota" style="margin-top:14px">La zona gris es lo esperado y 1× es su límite: 2× quiere decir que el cambio fue el doble de ese límite. Toca una alerta para verla en el gráfico. Una alerta no es un problema. Puede ser una compra de cartera, un depósito grande, un castigo contable o un cambio de norma: dice dónde mirar, no qué pasó.</p>
 </div></section>
 
-<section><div class="w">
-  <h2>Las consultas que hay detrás</h2>
-  <p>El tablero calcula sus indicadores con SQL desde las cuentas del balance y de resultados. Solo la solvencia se toma ya publicada, porque depende de datos que el balance no trae. Este es el código del proyecto, escrito para DuckDB.</p>
-  <div class="fila" id="pestanas"></div>
-  <pre id="sql" tabindex="0"></pre>
-</div></section>
-
-<section class="alza"><div class="w dos">
+<section><div class="w dos">
   <div>
     <h2>Comprobado contra la fuente</h2>
-    <p>Después de calcular, otra consulta compara cada resultado con lo que publica la Superintendencia. Si algo no cuadra, el tablero no se genera.</p>
+    <p>El tablero calcula sus indicadores desde las cuentas del balance y de resultados, y compara cada uno con lo que publica la Superintendencia. Si algo no cuadra, el tablero no se genera.</p>
     <table id="validacion"></table>
   </div>
   <div>
@@ -196,7 +187,6 @@ footer{padding:28px 0 48px;border-top:1px solid var(--line);font-size:14.5px;col
 <script>
 {
 const D = /*DATOS*/;
-const SQL = /*SQL*/;
 /*CALCULO*/
 const $ = (id) => document.getElementById(id);
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -228,7 +218,7 @@ const GRUPOS = { 'Crédito': ['cartera', 'morosidad', 'temprana', 'cobertura'], 
 const ultima = B.Sistema.s.findLastIndex((v) => v != null), corte = (ind) => (ind === 'solvencia' ? Math.min(e.t, ultima) : e.t);
 const titulo = () => { const I = IND[e.ind]; return `${I.largo ?? I.n}${I.seg && e.seg !== 'total' ? ' ' + SEG[e.seg] : ''}`; };
 const varia = (ind, a, z) => (a == null || z == null || (IND[ind].m && !z) ? null : IND[ind].m ? (a / z - 1) * 100 : (a - z) * 100);
-let e = { ind: 'morosidad', seg: 'total', grupo: '', orden: 'cartera', t: N - 1, sel: [], ent: 'Sistema', sql: 0, todas: false, rango: 0, ali: '', alo: 'fecha' };
+let e = { ind: 'morosidad', seg: 'total', grupo: '', orden: 'cartera', t: N - 1, sel: [], ent: 'Sistema', todas: false, rango: 0, ali: '', alo: 'fecha' };
 const val = (b, t) => valor(B[b], e.ind, IND[e.ind].seg ? e.seg : 'total', t);
 const cambio = (b, t) => varia(e.ind, val(b, t), val(b, t - 12));
 const tcambio = (c, u, d = u === '%' ? 1 : 2) => (c == null ? 'sin dato' : `${signo(c, d)} ${u}`);
@@ -455,17 +445,10 @@ async function imagen() {
 function direccion() { try { history.replaceState(null, '', e.ent === 'Sistema' && e.t === N - 1 ? location.pathname + location.search : `#banco=${encodeURIComponent(e.ent)}&mes=${F[e.t].slice(0, 7)}`); } catch { /* sin historial */ } }
 function lee() { const h = new URLSearchParams(location.hash.slice(1)), t = F.findIndex((f) => f.slice(0, 7) === h.get('mes')); if (t >= 12) e.t = t; if (B[h.get('banco')]) { e.ent = h.get('banco'); return true; } return false; }
 
-function consulta() {
-  $('pestanas').innerHTML = SQL.map(([n], i) => `<button type="button" data-i="${i}" aria-pressed="${i === e.sql}">${n}</button>`).join('');
-  const esc = SQL[e.sql][1].replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  $('sql').innerHTML = esc.split('\n').map((l) => { const k = l.indexOf('--'), a = k < 0 ? l : l.slice(0, k); return a.replace(/\b(CREATE OR REPLACE|TABLE|VIEW|SELECT|FROM|LEFT JOIN|FULL JOIN|JOIN|WHERE|GROUP BY ALL|GROUP BY|HAVING|ORDER BY|PARTITION BY|WINDOW|WITH|OVER|FILTER|USING|UNPIVOT|UNION ALL|CASE|WHEN|THEN|END|AS|ON|AND|OR|IN|NOT|NULL|IS|INTERVAL)\b/g, '<b>$1</b>') + (k < 0 ? '' : `<i>${l.slice(k)}</i>`); }).join('\n');
-  $('sql').scrollTop = 0;
-}
-
 function todo() {
   $('indicadores').innerHTML = Object.entries(GRUPOS).map(([g, ks]) => `<div>${g}<div class="fila">${ks.map((k) => `<button type="button" data-k="${k}" aria-pressed="${k === e.ind}">${IND[k].n}</button>`).join('')}</div></div>`).join('');
   $('segmento').disabled = !IND[e.ind].seg; $('segmento').value = IND[e.ind].seg ? e.seg : 'total'; $('grupo').value = e.grupo; $('orden').value = e.orden; 
-  mesNuevo(); consulta();
+  mesNuevo();
 }
 function mesNuevo() { $('mes').value = e.t; $('v-mes').textContent = mayus(mes(e.t)); $('m-menos').disabled = e.t <= 12; $('m-mas').disabled = e.t >= N - 1; for (const b of $('anos').children) b.toggleAttribute('aria-current', b.textContent === F[e.t].slice(0, 4)); $('mes').setAttribute('aria-valuetext', mes(e.t)); titular(); lista(); serie(); entidad(); alertas(); }
 function entidad() { $('entidad').value = $('entidad2').value = e.ent; ficha(); porque(); direccion(); }
@@ -473,7 +456,6 @@ function entidad() { $('entidad').value = $('entidad2').value = e.ent; ficha(); 
 $('mes').max = N - 1; $('mes').min = 12;
 $('entidad').innerHTML = $('entidad2').innerHTML = ['Sistema', ...NOMBRES].map((b) => `<option value="${b}">${b === 'Sistema' ? 'Toda la banca privada' : b}</option>`).join('');
 $('indicadores').addEventListener('click', (ev) => { const k = ev.target.dataset.k; if (k) { e.ind = k; todo(); $('indicadores').querySelector(`[data-k=${k}]`).focus(); } });
-$('pestanas').addEventListener('click', (ev) => { const i = ev.target.dataset.i; if (i) { e.sql = +i; consulta(); $('pestanas').children[i].focus(); } });
 const DE = 12, LUGAR = (t) => (t - DE) / (N - 1 - DE) * 100;
 const anos = () => { const c = innerWidth < 480 ? 3 : innerWidth < 1000 ? 2 : 1; $('anos').innerHTML = F.map((f, t) => (t >= DE && f.slice(5, 7) === '01' && (+f.slice(0, 4) - 2017) % c === 0 ? `<button type="button" tabindex="-1" data-t="${t}" style="left:${LUGAR(t)}%">${f.slice(0, 4)}</button>` : '')).join(''); };
 const ICONO = { play: 'M4 2.5v11l9-5.5z', pausa: 'M4 3h3v10H4zM9 3h3v10H9z' };
