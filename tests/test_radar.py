@@ -94,3 +94,11 @@ def test_el_tablero_calcula_lo_mismo_que_sql(con):
             assert a == pytest.approx(z or 0, rel=1e-3, abs=5e-5 if k else 1), (b, f, k)
             comparados += 1
     assert len(js) == len(datos["fechas"]) * 24 and comparados > 35000
+
+
+def test_los_textos_del_mes_estan_al_dia(con):
+    from radar.resumen import nombre, resumen
+    assert resumen(con) in (RAIZ / "README.md").read_text(encoding="utf-8")
+    [(ultimo,)] = con.sql("SELECT max(fecha) FROM indicador").fetchall()
+    assert nombre(ultimo) in (RAIZ / "datos/LEEME.md").read_text(encoding="utf-8")
+    assert f"financiero mensual, a {nombre(ultimo)}." in (RAIZ / "demo/index.html").read_text(encoding="utf-8")

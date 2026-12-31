@@ -27,7 +27,7 @@ Cartera, morosidad, depósitos, liquidez, rentabilidad y solvencia de los 23 ban
 1. **Extracción** (`radar/extraer.py`): lee 25 archivos de Excel y deja una tabla larga con entidad, cuenta, mes y saldo, desde 2003.
 2. **Modelo** (`sql/01_modelo.sql`): dimensiones de banco y cuenta, y una tabla de saldos.
 3. **Indicadores** (`sql/02_indicadores.sql`): cartera por segmento, morosidad, mora temprana, cobertura, liquidez, depósitos, ROE, ROA y gastos.
-4. **Validación** (`sql/03_validacion.sql`): <!-- casos --><!-- /casos --> comparaciones con los indicadores publicados, el balance y otro boletín, sin diferencias. Si aparece una, el tablero no se genera.
+4. **Validación** (`sql/03_validacion.sql`): <!-- casos -->120.164<!-- /casos --> comparaciones con los indicadores publicados, el balance y otro boletín, sin diferencias. Si aparece una, el tablero no se genera.
 5. **Análisis** (`sql/04_analisis.sql`): participación, crecimiento, concentración y descomposición del cambio de la morosidad en efecto mora y efecto mezcla, con funciones de ventana.
 6. **Alertas** (`sql/05_alertas.sql`): compara el cambio de cada mes con los 36 anteriores del mismo banco, con mediana y desviación absoluta mediana. Avisa a más de 4 desviaciones y desde 5 % en cartera y depósitos, 5 puntos en liquidez o 0,25 puntos en morosidad.
 

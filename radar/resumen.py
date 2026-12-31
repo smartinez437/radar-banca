@@ -32,8 +32,8 @@ def resumen(con) -> str:
         x, y = filas[f][c] * 100, filas[antes(f)][c] * 100
         return f"| {t} | {num(x, 0 if x > 100 else d)} % | {num(x - y, d, True)} puntos |"
 
-    mora, mezcla = [v * 100 for v in con.execute(
-        "SELECT sum(efecto_mora), sum(efecto_mezcla) FROM causa_morosidad WHERE banco = 'Sistema' AND fecha = ?", [hoy]).fetchone()]
+    [(mora, mezcla)] = con.execute(
+        "SELECT 100 * sum(efecto_mora), 100 * sum(efecto_mezcla) FROM causa_morosidad WHERE banco = 'Sistema' AND fecha = ?", [hoy]).fetchall()
     return "\n".join([
         f"## Qué se ve en {nombre(hoy)}", "",
         "| Sistema de bancos privados | Valor | En 12 meses |", "|---|---|---|",
