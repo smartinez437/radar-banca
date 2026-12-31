@@ -21,6 +21,8 @@ CRUDOS = RAIZ / "datos/crudos"
 PORTAL = "https://www.superbancos.gob.ec/estadisticas/portalestudios/"
 MESES = {m: i for i, m in enumerate("ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC".split(), 1)} | {"SET": 9}
 BANCOS = 23
+PAUSA = 45  # segundos entre archivos: el portal corta la conexión si se le pide mucho seguido
+ESPERAS = (120, 600)  # segundos antes de cada reintento
 
 
 class Lector(HTMLParser):
@@ -59,6 +61,10 @@ def entradas(html: str) -> list[dict]:
     return salida
 
 
+def ruta(archivo: dict) -> Path:
+    return CRUDOS / (re.sub(r'[<>:"/\\|?*]', "_", archivo["nombre"]).strip() + ".zip")
+
+
 class Pagina:
     """Una página del portal con su lista de archivos."""
 
@@ -74,16 +80,16 @@ class Pagina:
         self.clave = clave[1]
         self.modulo = {"drive_id": modulo["data-drive-id"], "account_id": modulo["data-account-id"], "listtoken": modulo["data-token"]}
 
-    def pedir(self, url: str, datos: dict | None = None, intentos: int = 3) -> bytes:
+    def pedir(self, url: str, datos: dict | None = None) -> bytes:
         cuerpo = urllib.parse.urlencode(datos).encode() if datos else None
-        for n in range(1, intentos + 1):
+        for espera in (*ESPERAS, None):
             try:
                 with self.web.open(url, cuerpo, timeout=120) as r:
                     return r.read()
             except OSError as e:
-                if n == intentos:
-                    sys.exit(f"El portal no respondió después de {intentos} intentos: {e}")
-                time.sleep(10 * n)
+                if espera is None:
+                    sys.exit(f"El portal no respondió después de {len(ESPERAS) + 1} intentos: {e}")
+                time.sleep(espera)
 
     def lista(self, carpeta: str = "") -> list[dict]:
         r = self.pedir(f"{PORTAL}wp-admin/admin-ajax.php", {
@@ -93,13 +99,12 @@ class Pagina:
 
     def bajar(self, archivo: dict) -> None:
         consulta = urllib.parse.urlencode({"action": "shareonedrive-download", "id": archivo["id"], **self.modulo})
-        destino = CRUDOS / (re.sub(r'[<>:"/\\|?*]', "_", archivo["nombre"]).strip() + ".zip")
+        destino = ruta(archivo)
         parcial = destino.with_suffix(".parcial")
         parcial.write_bytes(self.pedir(f"{PORTAL}wp-admin/admin-ajax.php?{consulta}"))
         if not zipfile.is_zipfile(parcial):
             sys.exit(f"{archivo['nombre']} no llegó como zip.")
         parcial.replace(destino)
-        time.sleep(2)
 
 
 def carpeta_del_anio(pagina: Pagina, anio: int) -> list[dict]:
@@ -140,9 +145,14 @@ def buscar(ultimo: date) -> tuple[tuple[int, int], list[tuple[Pagina, dict]]] | 
 
 
 def bajar(archivos: list[tuple[Pagina, dict]]) -> None:
+    """Descarga lo que falte. Si el portal corta a la mitad, el próximo intento sigue desde ahí."""
     CRUDOS.mkdir(parents=True, exist_ok=True)
-    for viejo in [*CRUDOS.glob("*.zip"), *CRUDOS.glob("*.parcial")]:
+    quiero = {ruta(a) for _, a in archivos}
+    for viejo in {*CRUDOS.glob("*.zip"), *CRUDOS.glob("*.parcial")} - quiero:
         viejo.unlink()
-    for i, (pagina, archivo) in enumerate(archivos, 1):
-        print(f"{i}/{len(archivos)} {archivo['nombre']}", flush=True)
+    faltan = [(p, a) for p, a in archivos if not ruta(a).exists()]
+    for i, (pagina, archivo) in enumerate(faltan):
+        if i:
+            time.sleep(PAUSA)
+        print(f"{len(archivos) - len(faltan) + i + 1}/{len(archivos)} {archivo['nombre']}", flush=True)
         pagina.bajar(archivo)

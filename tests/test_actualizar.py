@@ -77,3 +77,20 @@ def test_encuentra_diciembre_aunque_ya_sea_otro_anio(monkeypatch):
     assert [p.nombre for p, _ in archivos].count("bancos") == 1
     assert descargar.buscar(date(2026, 12, 31)) is None
     assert siguiente(2026, 12) == (2027, 1)
+
+
+def test_si_se_corta_sigue_desde_donde_iba(monkeypatch, tmp_path):
+    monkeypatch.setattr(descargar, "CRUDOS", tmp_path)
+    monkeypatch.setattr(descargar, "PAUSA", 0)
+    (tmp_path / "Series Banco 1 NOVIEMBRE 2026.zip").write_text("mes anterior")
+    descargar.ruta(SERIES[0]).write_text("ya estaba")
+    pedidos = []
+
+    class Pagina:
+        def bajar(self, a):
+            pedidos.append(a["nombre"])
+            descargar.ruta(a).write_text("nuevo")
+
+    descargar.bajar([(Pagina(), a) for a in SERIES])
+    assert pedidos == [a["nombre"] for a in SERIES[1:]]
+    assert {p.name for p in tmp_path.iterdir()} == {f"{a['nombre']}.zip" for a in SERIES}

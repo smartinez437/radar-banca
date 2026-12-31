@@ -15,6 +15,6 @@ $orden = "/d /c `"set PYTHONUTF8=1&& `"$python`" -m radar.actualizar > actualiza
 $accion = New-ScheduledTaskAction -Execute "cmd.exe" -Argument $orden -WorkingDirectory $raiz
 $hora = New-ScheduledTaskTrigger -Daily -At "12:30"
 # Si la computadora estaba apagada a esa hora, corre cuando se enciende. Sin permisos de administrador.
-$ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+$ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 3)
 Register-ScheduledTask -TaskName "Radar banca" -Action $accion -Trigger $hora -Settings $ajustes -Force | Out-Null
 Write-Output "Lista. El resultado de cada revision queda en actualizar.log"
