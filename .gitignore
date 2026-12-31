@@ -2,3 +2,4 @@ datos/crudos/
 __pycache__/
 .pytest_cache/
 .venv/
+actualizar.log

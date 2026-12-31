@@ -1,0 +1,38 @@
+name: Actualizar el tablero
+# Corre cuando llegan datos nuevos (radar/actualizar.py los sube) o cambia el código.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: actualizar
+jobs:
+  tablero:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.txt
+      - name: Validar contra la fuente y preparar los datos
+        run: python -m radar.construir
+      - name: Generar el tablero y los textos del mes
+        run: |
+          python demo/construir.py
+          python -m radar.resumen
+      - name: Probar
+        run: python -m pytest -q
+      - name: Guardar si algo cambió
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add demo resultados README.md datos/LEEME.md
+          git diff --cached --quiet || { git commit -m "Tablero regenerado"; git push; }
