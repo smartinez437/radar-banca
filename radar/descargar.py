@@ -21,8 +21,8 @@ CRUDOS = RAIZ / "datos/crudos"
 PORTAL = "https://www.superbancos.gob.ec/estadisticas/portalestudios/"
 MESES = {m: i for i, m in enumerate("ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC".split(), 1)} | {"SET": 9}
 BANCOS = 23
-PAUSA = 45  # segundos entre archivos: el portal corta la conexión si se le pide mucho seguido
-ESPERAS = (120, 600)  # segundos antes de cada reintento
+PAUSA = 10  # segundos entre archivos
+ESPERAS = (10, 20, 40, 80, 160, 300)  # segundos antes de cada reintento: el portal corta conexiones al azar
 
 
 class Lector(HTMLParser):
